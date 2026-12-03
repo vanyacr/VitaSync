@@ -35,6 +35,16 @@ Alternatively, copy the APK to your phone and open it with the file manager. And
 
 Widget refresh after a change is requested immediately. Date rollover and background refresh follow Android scheduling and may be delayed by battery restrictions. Widget previews and dimensions vary by launcher.
 
+## Web companion
+
+The browser version lives in `web/` and needs no dependency installation or build step. From the repository root, run the local server and open the address it prints.
+
+```text
+python -m http.server 8000 --bind 127.0.0.1 --directory web
+```
+
+Web entries and goals are stored in the current browser. The Android app keeps a separate history. To enable the local **Download debug APK** button, build the Android app and copy `app/build/outputs/apk/debug/app-debug.apk` to `web/VitaSync-debug.apk`.
+
 ## Data and limitations
 
 - Food values are approximate starter estimates. The app supports manual entries and custom serving sizes.

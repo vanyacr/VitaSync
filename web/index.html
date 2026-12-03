@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f5ed">
+  <meta name="description" content="Track food, water, movement, weight, and daily check-ins in the VitaSync web companion.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>VitaSync — Daily wellness</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="vita.svg" type="image/svg+xml">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="layout">
+    <aside>
+      <a class="brand" href="#daily"><img src="vita.svg" alt="" width="36" height="36"> VitaSync</a>
+      <nav aria-label="Wellness sections">
+        <a href="#daily">Today</a><a href="#records">Logbook</a><a href="#trends">Weight trend</a><a href="#settings">Settings</a>
+      </nav>
+      <div class="android">
+        <strong>VitaSync for Android</strong>
+        <p>For home-screen widgets and reminders on Android 8.0 or later.</p>
+        <a class="button outline" href="VitaSync-debug.apk" download>Download debug APK</a>
+      </div>
+    </aside>
+    <main id="daily">
+      <header class="toolbar">
+        <label>Log date <input type="date" id="selected-date"></label>
+        <button id="open-entry" type="button">Quick log</button>
+      </header>
+      <section class="hero" aria-labelledby="title">
+        <div>
+          <h1 id="title">Your daily rhythm</h1>
+          <p id="day-label"></p>
+        </div>
+        <div class="ring-wrap">
+          <svg class="ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42"></circle><circle id="hero-progress" cx="50" cy="50" r="42" pathLength="100"></circle></svg>
+          <div><strong id="hero-value">0</strong><small>ml of water</small></div>
+        </div>
+      </section>
+      <section class="metrics" aria-label="Daily totals">
+        <article><h2>Hydration</h2><p id="water-total"></p><progress id="water-progress" value="0" max="1" aria-label="Hydration goal"></progress><button id="add-water" type="button" class="outline">+250 ml</button></article>
+        <article><h2>Nutrition</h2><p id="food-total"></p><progress id="food-progress" value="0" max="1" aria-label="Calorie goal"></progress><span id="protein-total"></span></article>
+        <article><h2>Movement</h2><p id="steps-total"></p><progress id="steps-progress" value="0" max="1" aria-label="Step goal"></progress><span id="active-total"></span></article>
+      </section>
+      <div class="columns">
+        <section class="panel" id="records">
+          <h2>Logbook</h2>
+          <p id="empty">Your entries for this date will appear here.</p>
+          <ul id="entries"></ul>
+        </section>
+        <section class="panel" id="trends">
+          <h2>Weight trend</h2>
+          <p id="trend-summary"></p>
+          <ol id="trend-list"></ol>
+        </section>
+      </div>
+      <section class="panel" id="settings">
+        <h2>Goals and data</h2>
+        <p>Your web logs stay in this browser. The Android app keeps its own logs. Clearing browser data can remove web entries.</p>
+        <form id="goals" class="goal-form">
+          <label>Water (ml)<input name="water" type="number" min="1" max="20000" required></label>
+          <label>Calories (kcal)<input name="food" type="number" min="1" max="15000" required></label>
+          <label>Steps<input name="steps" type="number" min="1" max="150000" required></label>
+          <button type="submit">Save goals</button>
+        </form>
+        <div class="actions"><button id="export" class="outline" type="button">Export web data</button><button id="clear-data" class="outline danger" type="button">Clear web data</button></div>
+      </section>
+    </main>
+  </div>
+  <dialog id="entry-dialog" aria-labelledby="entry-title">
+    <form id="entry-form">
+      <h2 id="entry-title">Quick log</h2>
+      <label>Entry type<select name="kind" id="entry-kind"></select></label>
+      <label id="name-field">Name<input name="name" maxlength="100"></label>
+      <div id="entry-fields"></div>
+      <div class="actions"><button type="button" class="outline" id="close-entry">Cancel</button><button type="submit">Save entry</button></div>
+    </form>
+  </dialog>
+  <div class="toast" id="notice" role="status" hidden></div>
+</body>
+</html>
