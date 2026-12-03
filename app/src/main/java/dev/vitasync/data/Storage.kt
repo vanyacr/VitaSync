@@ -57,6 +57,13 @@ abstract class VitaDatabase : RoomDatabase() {
     abstract fun entries(): EntryDao
 
     companion object {
+        val secureDeletion = object : Callback() {
+            override fun onOpen(db: SupportSQLiteDatabase) {
+                db.query("PRAGMA secure_delete = ON").use { it.moveToFirst() }
+            }
+        }
+
+
         val migration1To2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_entries_day_kind ON entries(day, kind)")
@@ -72,11 +79,7 @@ object StorageModule {
     fun database(@ApplicationContext context: Context): VitaDatabase =
         Room.databaseBuilder(context, VitaDatabase::class.java, "vitasync.db")
             .addMigrations(VitaDatabase.migration1To2)
-            .addCallback(object : RoomDatabase.Callback() {
-                override fun onOpen(db: SupportSQLiteDatabase) {
-                    db.execSQL("PRAGMA secure_delete = ON")
-                }
-            })
+            .addCallback(VitaDatabase.secureDeletion)
             .build()
 }
 

@@ -13,6 +13,7 @@ import dev.vitasync.data.Vault
 import dev.vitasync.ui.Picker
 import dev.vitasync.ui.VitaTheme
 import java.time.LocalDate
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import dev.vitasync.domain.Entry
 import dev.vitasync.domain.Kind
@@ -53,9 +54,17 @@ class TrackingDeviceTest {
         assertEquals(text, vault.open(first, header))
         assertTrue(runCatching { vault.open(first, header + ".changed") }.isFailure)
     }
+    @Test fun productionRepositoryOpensSettingsAndEntryFlows() = runBlocking {
+        val repository = InstrumentationRegistry.getInstrumentation().targetContext.repository()
+        repository.settings.first()
+        repository.entries.first()
+        Unit
+    }
+
     @Test fun roomRepositoryReplacesOneDailyWeightAndKeepsIndependentWaterEntries() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val db = Room.inMemoryDatabaseBuilder(context, VitaDatabase::class.java).build()
+        val db = Room.inMemoryDatabaseBuilder(context, VitaDatabase::class.java)
+            .addCallback(VitaDatabase.secureDeletion).build()
         try {
             val repository = Repository(context, db, Vault())
             val date = LocalDate.of(2026, 12, 3)

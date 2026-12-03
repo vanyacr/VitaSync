@@ -7,3 +7,4 @@ gradlew.bat text eol=crlf
 *.sql text eol=lf
 *.yml text eol=lf
 *.properties text eol=lf
+*.json text eol=lf

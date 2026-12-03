@@ -10,6 +10,7 @@ import dev.vitasync.domain.Entry
 import dev.vitasync.domain.Kind
 import dev.vitasync.domain.Settings
 import dev.vitasync.domain.starterFoods
+import dev.vitasync.widgets.refreshWidgets
 import java.time.LocalDate
 import java.util.UUID
 import javax.inject.Inject
