@@ -31,6 +31,35 @@ import androidx.compose.runtime.remember
 class TrackingDeviceTest {
     @get:Rule val compose = createComposeRule()
 
+    @Test fun renderFiveRegisteredWidgetPickerPreviews() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val providers = android.appwidget.AppWidgetManager.getInstance(context).installedProviders
+            .filter { it.provider.packageName == context.packageName }
+        assertEquals(5, providers.size)
+        val directory = java.io.File(context.filesDir, "widget-previews").also { it.mkdirs() }
+        instrumentation.runOnMainSync {
+            for (provider in providers) {
+                val layout = if (android.os.Build.VERSION.SDK_INT >= 31) provider.previewLayout else provider.initialLayout
+                val view = android.widget.RemoteViews(context.packageName, layout)
+                    .apply(context, android.widget.FrameLayout(context))
+                val density = context.resources.displayMetrics.density
+                val width = (260 * density).toInt()
+                val height = (128 * density).toInt()
+                fun exact(size: Int) = android.view.View.MeasureSpec.makeMeasureSpec(size, android.view.View.MeasureSpec.EXACTLY)
+                view.measure(exact(width), exact(height))
+                view.layout(0, 0, width, height)
+                val bitmap = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
+                view.draw(android.graphics.Canvas(bitmap))
+                val name = provider.provider.shortClassName.substringAfterLast('.').removeSuffix("Receiver")
+                java.io.File(directory, "$name.png").outputStream().use {
+                    assertTrue(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+                }
+                bitmap.recycle()
+            }
+        }
+    }
+
     @Test fun mealPickerSelectsAndDisplaysMeal() {
         compose.setContent {
             VitaTheme("Light") {
@@ -78,6 +107,59 @@ class TrackingDeviceTest {
             assertEquals(2, repository.snapshot().size)
         } finally {
             db.close()
+        }
+    }
+
+    @Test fun widgetActionsShareDailyRecordsAndRespectLock() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, VitaDatabase::class.java).build()
+        val repository = Repository(context, db, Vault())
+        val original = repository.settings.first()
+        val habit = Entry(Kind.HABIT, LocalDate.now(), "Synthetic habit")
+        try {
+            repository.save(habit)
+            val active = original.copy(onboarded = true, biometric = false, privateWidgets = false,
+                widgetHabits = setOf(habit.id), widgetWaterMl = 350)
+            repository.saveSettings(active)
+            repository.addWidgetWater()
+            repository.completeWidgetHabit(habit.id)
+            repository.completeWidgetHabit(habit.id)
+            repository.saveSettings(active.copy(biometric = true))
+            repository.addWidgetWater()
+            repository.completeWidgetHabit(habit.id)
+            val entries = repository.snapshot()
+            assertEquals(350.0, entries.single { it.kind == Kind.WATER }.value("ml"), 0.001)
+            assertEquals(habit.id, entries.single { it.kind == Kind.DONE }.group)
+        } finally {
+            repository.saveSettings(original)
+            db.close()
+        }
+    }
+
+    @Test fun encryptedBackupMergesRecordsAndRejectsWrongPassword() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val source = Room.inMemoryDatabaseBuilder(context, VitaDatabase::class.java).build()
+        val target = Room.inMemoryDatabaseBuilder(context, VitaDatabase::class.java).build()
+        val password = "emulator fixture password".toCharArray()
+        try {
+            val from = Repository(context, source, Vault())
+            val into = Repository(context, target, Vault())
+            val day = LocalDate.of(2026, 1, 1)
+            val weight = Entry(Kind.WEIGHT, day, "Weight", mapOf("kg" to 67.0))
+            val water = Entry(Kind.WATER, day, "Water", mapOf("ml" to 250.0))
+            from.save(weight, water)
+            into.save(weight.copy(values = mapOf("kg" to 68.0)))
+            val archive = from.backupRecords(password)
+            assertTrue(runCatching { into.restoreRecords(archive, "wrong fixture password".toCharArray()) }.isFailure)
+            assertEquals(1, into.snapshot().size)
+            assertEquals(1, into.restoreRecords(archive, password))
+            assertEquals(0, into.restoreRecords(archive, password))
+            assertEquals(68.0, into.snapshot().single { it.kind == Kind.WEIGHT }.value("kg"), .001)
+            assertEquals(250.0, into.snapshot().single { it.kind == Kind.WATER }.value("ml"), .001)
+        } finally {
+            password.fill(0.toChar())
+            source.close()
+            target.close()
         }
     }
 

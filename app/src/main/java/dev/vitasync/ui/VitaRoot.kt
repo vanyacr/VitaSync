@@ -14,7 +14,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
@@ -37,7 +37,7 @@ private enum class Page(val label: String) {
     Hydration("Hydration"), Settings("Settings")
 }
 
-private val icons = listOf(Icons.Default.Home, Icons.Default.List, Icons.Default.PlayArrow,
+private val icons = listOf(Icons.Default.Home, Icons.AutoMirrored.Filled.List, Icons.Default.PlayArrow,
     Icons.Default.DateRange, Icons.Default.Favorite)
 
 @Composable
@@ -110,9 +110,11 @@ fun VitaRoot(
         Scaffold(
             snackbarHost = { SnackbarHost(snackbar) },
             floatingActionButton = {
-                if (page != Page.Settings) FloatingActionButton(onClick = { quickLog = true }) {
-                    Icon(Icons.Default.Add, contentDescription = "Quick log")
-                }
+                if (page != Page.Settings) ExtendedFloatingActionButton(
+                    text = { Text("Quick log") },
+                    icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                    onClick = { quickLog = true },
+                )
             },
             bottomBar = {
                 NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
@@ -135,11 +137,11 @@ fun VitaRoot(
                             Icon(Icons.Default.Settings, contentDescription = "Settings")
                         }
                     }
-                    Text(current.label, style = MaterialTheme.typography.headlineLarge)
+                    if (current != Page.Today) Text(current.label, style = MaterialTheme.typography.headlineLarge)
                     if (current != Page.Settings) DayNavigation(date, state.today) { dayText = it.takeUnless { value -> value == state.today }?.toString() }
                     when (current) {
-                        Page.Today -> TodayScreen(settings, date, entries, { move(Page.Hydration) }, { move(Page.Nutrition) },
-                            { move(Page.Activity) }, { move(Page.Wellness) })
+                        Page.Today -> TodayScreen(settings, date, entries, model, { move(Page.Hydration) }, { move(Page.Nutrition) },
+                            { move(Page.Activity) }, { move(Page.Progress) }, { move(Page.Wellness) }, { add(Kind.WEIGHT, "") })
                         Page.Nutrition -> NutritionScreen(settings, date, entries, model, add, edit)
                         Page.Activity -> ActivityScreen(settings, date, entries, add, edit)
                         Page.Progress -> ProgressScreen(settings, date, entries, add, edit)
@@ -156,7 +158,16 @@ fun VitaRoot(
             title = { Text("Quick log") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    listOf(Kind.WATER, Kind.FOOD, Kind.STEPS, Kind.EXERCISE, Kind.WEIGHT, Kind.SLEEP, Kind.CHECK_IN, Kind.JOURNAL).forEach { kind ->
+                    val suggested = when (page) {
+                        Page.Nutrition -> Kind.FOOD
+                        Page.Activity -> Kind.STEPS
+                        Page.Hydration -> Kind.WATER
+                        Page.Progress -> Kind.WEIGHT
+                        Page.Wellness -> Kind.CHECK_IN
+                        else -> Kind.WATER
+                    }
+                    (listOf(suggested) + listOf(Kind.WATER, Kind.FOOD, Kind.STEPS, Kind.EXERCISE, Kind.WEIGHT,
+                        Kind.SLEEP, Kind.CHECK_IN, Kind.JOURNAL)).distinct().forEach { kind ->
                         TextButton(onClick = {
                             quickLog = false
                             if (kind == Kind.FOOD) move(Page.Nutrition) else add(kind, "")

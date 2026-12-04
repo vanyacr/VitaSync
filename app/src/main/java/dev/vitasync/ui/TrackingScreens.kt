@@ -19,49 +19,6 @@ import java.time.temporal.ChronoUnit
 import kotlin.math.roundToInt
 
 @Composable
-fun TodayScreen(settings: Settings, date: LocalDate, entries: List<Entry>, hydration: () -> Unit,
-    nutrition: () -> Unit, activity: () -> Unit, wellness: () -> Unit) {
-    val totals = DaySummary(entries.filter { it.date == date })
-    val calories = totals.nutrient("kcal").roundToInt()
-    val colors = MaterialTheme.colorScheme
-    Panel(Modifier.fillMaxWidth(), colors.primaryContainer, colors.onPrimaryContainer) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(if (settings.name.isBlank()) "Your daily rhythm" else "Hello, " + settings.name,
-                    style = MaterialTheme.typography.headlineMedium)
-                Text(calories.toString() + " of " + settings.kcal + " kcal logged")
-                TextButton(onClick = nutrition, contentPadding = PaddingValues(0.dp)) { Text("View nutrition") }
-            }
-            Ring(calories.toFloat() / settings.kcal, (100f * calories / settings.kcal).roundToInt().toString() + "%")
-        }
-    }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        DashboardMetric("Water", totals.water, settings.water, "ml", Modifier.weight(1f), hydration, true)
-        DashboardMetric("Steps", totals.steps, settings.steps, "", Modifier.weight(1f), activity)
-    }
-    Panel(Modifier.fillMaxWidth()) {
-        Section("Protein", "Nutrition", nutrition)
-        Text(totals.nutrient("protein").pretty() + " / " + settings.protein + " g")
-        SlimBar((totals.nutrient("protein") / settings.protein).toFloat())
-    }
-    ChallengePanel(settings, date, entries, wellness)
-}
-
-@Composable
-private fun DashboardMetric(title: String, value: Int, target: Int, unit: String, modifier: Modifier,
-    open: () -> Unit, lavender: Boolean = false) {
-    val colors = MaterialTheme.colorScheme
-    Panel(modifier, if (lavender) colors.secondaryContainer else colors.surface,
-        if (lavender) colors.onSecondaryContainer else colors.onSurface) {
-        Text(title, style = MaterialTheme.typography.titleMedium)
-        Text(value.toString(), style = MaterialTheme.typography.headlineMedium)
-        Text(("of " + target + " " + unit).trim(), style = MaterialTheme.typography.bodySmall)
-        SlimBar(value.toFloat() / target)
-        TextButton(onClick = open, contentPadding = PaddingValues(0.dp)) { Text("View " + title.lowercase()) }
-    }
-}
-
-@Composable
 fun HydrationScreen(settings: Settings, date: LocalDate, entries: List<Entry>, model: WellnessViewModel,
     add: (Kind, String) -> Unit, edit: (Entry) -> Unit) {
     val drinks = entries.filter { it.date == date && it.kind == Kind.WATER }
@@ -78,7 +35,7 @@ fun HydrationScreen(settings: Settings, date: LocalDate, entries: List<Entry>, m
     }
     Panel(Modifier.fillMaxWidth()) {
         Section("Add water", "Custom") { add(Kind.WATER, "") }
-        listOf(listOf(150, 250), listOf(500, 1000)).forEach { amounts ->
+        listOf(150, settings.widgetWaterMl, 500, 1000).distinct().chunked(2).forEach { amounts ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 amounts.forEach { amount ->
                     OutlinedButton(onClick = { model.save(Entry(Kind.WATER, date, "Water", mapOf("ml" to amount.toDouble()))) },
@@ -93,6 +50,7 @@ fun HydrationScreen(settings: Settings, date: LocalDate, entries: List<Entry>, m
         if (drinks.isEmpty()) Empty("Any drinks you add for this date will appear here.")
         drinks.forEach { EntryRow(it, it.value("ml").pretty() + " ml") { edit(it) } }
     }
+    PeriodChart("Hydration history", entries, date, Kind.WATER, "ml", "ml")
 }
 
 @Composable
@@ -109,6 +67,7 @@ fun ActivityScreen(settings: Settings, date: LocalDate, entries: List<Entry>, ad
         Text(settings.steps.toString() + " step goal · " + daily.exerciseMinutes + " active min")
         Text("Past 7 days · " + weekly.steps + " steps · " + weekly.exerciseMinutes + " active min")
     }
+    HealthConnectCard(date)
     Panel(Modifier.fillMaxWidth()) {
         Section("Log movement")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -235,6 +194,17 @@ fun WellnessScreen(settings: Settings, date: LocalDate, entries: List<Entry>, mo
             val pastWeek = (0L..6L).map(date::minusDays).filter { it >= habit.date }
             val percent = (100f * pastWeek.count { it in completed } / pastWeek.size.coerceAtLeast(1)).roundToInt()
             EntryRow(habit, streak(completed, date).toString() + " day streak · " + percent + "% consistency this week") { edit(habit) }
+            val pinned = habit.id in settings.widgetHabits
+            TextButton(enabled = pinned || settings.widgetHabits.size < 3, onClick = {
+                model.updatePreferences { preferences ->
+                    val selected = preferences.widgetHabits
+                    preferences.copy(widgetHabits = when {
+                        habit.id in selected -> selected - habit.id
+                        selected.size < 3 -> selected + habit.id
+                        else -> selected
+                    })
+                }
+            }) { Text(if (pinned) "Remove from widget" else "Show on habit widget") }
             val calendarDays = (6L downTo 0L).map(date::minusDays)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 calendarDays.forEach { day ->
@@ -255,7 +225,7 @@ fun WellnessScreen(settings: Settings, date: LocalDate, entries: List<Entry>, mo
 }
 
 @Composable
-private fun ChallengePanel(settings: Settings, date: LocalDate, entries: List<Entry>, open: (() -> Unit)? = null) {
+internal fun ChallengePanel(settings: Settings, date: LocalDate, entries: List<Entry>, open: (() -> Unit)? = null) {
     Panel(Modifier.fillMaxWidth(), MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer) {
         val start = settings.challengeStart
         if (start == null) {
@@ -265,9 +235,9 @@ private fun ChallengePanel(settings: Settings, date: LocalDate, entries: List<En
             Section(settings.challengeTitle, if (open == null) null else "Wellness", open ?: {})
             val day = challengeDay(start, date)
             val end = minOf(date, start.plusDays(89))
-            val tracked = entries.filter { it.date in start..end && it.kind !in setOf(Kind.CUSTOM_FOOD, Kind.SAVED_MEAL, Kind.HABIT) }
+            val tracked = entries.filter { it.date in start..end && it.kind !in setOf(Kind.CUSTOM_FOOD, Kind.SAVED_MEAL, Kind.RECIPE, Kind.HABIT) }
                 .map { it.date }.distinct().size
-            val logged = entries.any { it.date == date && it.kind !in setOf(Kind.CUSTOM_FOOD, Kind.SAVED_MEAL, Kind.HABIT) }
+            val logged = entries.any { it.date == date && it.kind !in setOf(Kind.CUSTOM_FOOD, Kind.SAVED_MEAL, Kind.RECIPE, Kind.HABIT) }
             Text(if (day == 0) "Starts " + start.displayDate() else "Day " + day + " of 90 · " + tracked + " days logged")
             SlimBar(tracked / 90f)
             Text(when {

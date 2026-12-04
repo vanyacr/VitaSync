@@ -6,6 +6,9 @@ plugins {
     id("com.google.dagger.hilt.android")
 }
 
+val releaseSigning = listOf("VITASYNC_KEYSTORE", "VITASYNC_STORE_PASSWORD", "VITASYNC_KEY_ALIAS", "VITASYNC_KEY_PASSWORD")
+    .map { providers.environmentVariable(it).orNull }
+
 android {
     namespace = "dev.vitasync"
     compileSdk = 36
@@ -13,9 +16,21 @@ android {
         applicationId = "dev.vitasync"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+    if (releaseSigning.all { !it.isNullOrBlank() }) {
+        signingConfigs.create("personalRelease") {
+            storeFile = file(checkNotNull(releaseSigning[0]))
+            storePassword = releaseSigning[1]
+            keyAlias = releaseSigning[2]
+            keyPassword = releaseSigning[3]
+        }
+    }
+    buildTypes.named("release") {
+        isDebuggable = false
+        signingConfig = signingConfigs.findByName("personalRelease")
     }
     buildFeatures { compose = true }
     compileOptions {
@@ -29,6 +44,11 @@ kapt {
     arguments { arg("room.schemaLocation", file("schemas").path) }
 }
 dependencies {
+    constraints {
+        implementation("com.google.guava:guava:33.7.2-android") {
+            because("Health Connect's older transitive Guava is affected by published security advisories")
+        }
+    }
     val compose = platform("androidx.compose:compose-bom:2025.05.01")
     implementation(compose)
     androidTestImplementation(compose)
@@ -46,6 +66,7 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.10.1")
     implementation("androidx.glance:glance-appwidget:1.1.1")
     implementation("androidx.biometric:biometric:1.1.0")
+    implementation("androidx.health.connect:connect-client:1.1.0")
     implementation("com.google.dagger:hilt-android:2.56.2")
     kapt("com.google.dagger:hilt-compiler:2.56.2")
     testImplementation("junit:junit:4.13.2")

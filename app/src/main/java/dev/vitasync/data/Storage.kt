@@ -41,11 +41,14 @@ data class StoredEntry(
 
 @Dao
 interface EntryDao {
-    @Query("SELECT * FROM entries ORDER BY day DESC, created DESC")
-    fun observe(): Flow<List<StoredEntry>>
+    @Query("SELECT 1 FROM entries LIMIT 1")
+    fun observe(): Flow<Int?>
 
     @Query("SELECT * FROM entries ORDER BY day DESC, created DESC")
     suspend fun snapshot(): List<StoredEntry>
+
+    @Query("SELECT * FROM entries WHERE id = :id LIMIT 1")
+    suspend fun byId(id: String): StoredEntry?
 
     @Upsert suspend fun put(rows: List<StoredEntry>)
     @Query("DELETE FROM entries WHERE id IN (:ids)") suspend fun delete(ids: List<String>)
