@@ -59,6 +59,10 @@ class WellnessViewModel @Inject constructor(
     fun undoWater(date: LocalDate) {
         state.value.entries.firstOrNull { it.kind == Kind.WATER && it.date == date }?.let(::delete)
     }
+    fun updatePreferences(change: (Settings) -> Settings) = mutate("Preferences saved") {
+        repository.updateSettings(change)
+    }
+
     fun settings(value: Settings) = mutate("Preferences saved") {
         val previousHours = state.value.settings?.reminderHours
         repository.saveSettings(value)
@@ -78,8 +82,10 @@ class WellnessViewModel @Inject constructor(
     fun saveMeal(name: String, entries: List<Entry>, date: LocalDate) = mutate("Meal saved") {
         repository.save(Entry(Kind.SAVED_MEAL, date, name, children = entries))
     }
-    fun useMeal(saved: Entry, date: LocalDate, group: String) = mutate("Saved meal added", haptic = true) {
-        repository.save(*saved.children.map {
+    fun useMeal(saved: Entry, date: LocalDate, group: String) = copyMeal(saved.children, date, group)
+
+    fun copyMeal(entries: List<Entry>, date: LocalDate, group: String) = mutate("Meal added", haptic = true) {
+        repository.save(*entries.map {
             it.copy(id = UUID.randomUUID().toString(), date = date, group = group, created = System.currentTimeMillis())
         }.toTypedArray())
     }

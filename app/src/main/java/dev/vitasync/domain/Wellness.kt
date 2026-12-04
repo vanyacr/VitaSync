@@ -26,6 +26,13 @@ data class Entry(
     fun value(key: String) = values[key] ?: 0.0
 }
 
+enum class DashboardCard(val title: String) {
+    MACROS("Nutrition"), MOVEMENT("Water and movement"), RECOVERY("Weight and sleep"),
+    HABITS("Habits"), CHALLENGE("Challenge")
+}
+
+val widgetWaterAmounts = listOf(150, 250, 350, 500, 750, 1000)
+
 data class Settings(
     val name: String = "",
     val kcal: Int = 2000,
@@ -46,12 +53,31 @@ data class Settings(
     val biometric: Boolean = false,
     val theme: String = "System",
     val onboarded: Boolean = false,
+    val dashboardOrder: List<DashboardCard> = DashboardCard.entries.toList(),
+    val hiddenDashboardCards: Set<DashboardCard> = emptySet(),
+    val widgetWaterMl: Int = 250,
+    val sleepHours: Double = 8.0,
+    val favoriteFoods: Set<String> = emptySet(),
 )
 
 val nutrients = linkedMapOf("kcal" to "Calories", "protein" to "Protein", "carbs" to "Carbs", "fat" to "Fat", "fibre" to "Fibre")
 val meals = listOf("Breakfast", "Lunch", "Dinner", "Snacks")
 
 data class Food(val name: String, val grams: Double, val nutrients: Map<String, Double>) {
+    val servingUnits: Map<String, Double> get() = when (name) {
+        "Roti" -> linkedMapOf("g" to 1.0, "roti (~35 g)" to 35.0)
+        "Idli" -> linkedMapOf("g" to 1.0, "idli (~40 g)" to 40.0)
+        "Plain dosa" -> linkedMapOf("g" to 1.0, "dosa (~70 g)" to 70.0)
+        "Cooked basmati rice" -> linkedMapOf("g" to 1.0, "cup (~160 g)" to 160.0)
+        "Masala chai" -> linkedMapOf("g" to 1.0, "ml (~1 g per ml)" to 1.0, "cup (~150 g)" to 150.0)
+        "Whole milk" -> linkedMapOf("g" to 1.0, "ml (~1.03 g per ml)" to 1.03, "cup (~244 g)" to 244.0)
+        "Boiled egg" -> linkedMapOf("g" to 1.0, "egg (~50 g)" to 50.0)
+        else -> mapOf("g" to 1.0)
+    }
+
+    fun servingGrams(quantity: Double, unit: String): Double? =
+        servingUnits[unit]?.let { quantity * it }?.takeIf { it in 0.1..5000.0 }
+
     fun portion(serving: Double) = nutrients.mapValues { (_, amount) -> amount * serving / grams } + ("grams" to serving)
 }
 private fun food(name: String, kcal: Int, p: Double, c: Double, f: Double, fi: Double) =
@@ -76,6 +102,11 @@ val starterFoods = listOf(
     food("Masala chai", 47, 1.3, 7.0, 1.5, 0.0),
     food("Banana", 89, 1.1, 23.0, 0.3, 2.6),
     food("Vegetable biryani", 157, 3.5, 24.0, 5.0, 2.0),
+    food("Boiled egg", 155, 12.6, 1.1, 10.6, 0.0),
+    food("Whole milk", 61, 3.2, 4.8, 3.3, 0.0),
+    food("Tilapia, cooked", 128, 26.2, 0.0, 2.7, 0.0),
+    food("Raw almonds", 579, 21.2, 21.6, 49.9, 12.5),
+    food("Apple", 52, 0.3, 13.8, 0.2, 2.4),
 )
 
 class DaySummary(private val entries: List<Entry>) {

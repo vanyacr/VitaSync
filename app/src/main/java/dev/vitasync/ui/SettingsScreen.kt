@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import dev.vitasync.WellnessViewModel
 import dev.vitasync.domain.Settings
+import dev.vitasync.domain.widgetWaterAmounts
 import java.time.LocalDate
 
 @Composable
@@ -71,11 +72,19 @@ fun SettingsScreen(settings: Settings, empty: Boolean, model: WellnessViewModel,
         Section("Profile and goals", "Edit") { goals = true }
         Text(settings.name.ifBlank { "Your profile" }, style = MaterialTheme.typography.titleMedium)
         Text(settings.water.toString() + " ml water · " + settings.steps + " steps · " + settings.kcal + " kcal per day")
+        Picker("Sleep goal", settings.sleepHours.pretty() + " h",
+            (5..12).map { it.toString() + " h" }) { value ->
+            model.updatePreferences { it.copy(sleepHours = value.substringBefore(' ').toDouble()) }
+        }
         Picker("Theme", settings.theme, listOf("System", "Light", "Dark")) { model.settings(settings.copy(theme = it)) }
         Toggle("Menstrual cycle logging", settings.cycleEnabled) { model.settings(settings.copy(cycleEnabled = it)) }
     }
     Panel(Modifier.fillMaxWidth()) {
         Section("Hydration reminders")
+        Picker("Quick-add size", settings.widgetWaterMl.toString() + " ml",
+            widgetWaterAmounts.map { it.toString() + " ml" }) { value ->
+            model.updatePreferences { it.copy(widgetWaterMl = value.substringBefore(' ').toInt()) }
+        }
         val interval = if (settings.reminderHours == 0) "Off" else "Every " + settings.reminderHours + " hours"
         Picker("Frequency", interval, listOf("Off", "Every 2 hours", "Every 3 hours", "Every 4 hours", "Every 6 hours")) { value ->
             val hours = value.split(' ').getOrNull(1)?.toIntOrNull() ?: 0

@@ -7,6 +7,8 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.room.withTransaction
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.vitasync.domain.DashboardCard
+import dev.vitasync.domain.widgetWaterAmounts
 import dev.vitasync.domain.Entry
 import dev.vitasync.domain.Kind
 import dev.vitasync.domain.Settings
@@ -47,7 +49,7 @@ class Repository @Inject constructor(
         writes.withLock {
             val current = readSettings()
             if (current.onboarded && !current.biometric) {
-                storeEntry(Entry(Kind.WATER, LocalDate.now(), "Water", mapOf("ml" to 250.0)))
+                storeEntry(Entry(Kind.WATER, LocalDate.now(), "Water", mapOf("ml" to current.widgetWaterMl.toDouble())))
             }
         }
     }
@@ -70,9 +72,17 @@ class Repository @Inject constructor(
 
     suspend fun saveSettings(settings: Settings) = withContext(Dispatchers.IO) {
         writes.withLock {
-            val encrypted = vault.seal(settings.json().toString(), CONFIG_HEADER)
-            context.settingsStore.edit { it[configKey] = Base64.encodeToString(encrypted, Base64.NO_WRAP) }
+            writeSettings(settings)
         }
+    }
+
+    suspend fun updateSettings(change: (Settings) -> Settings) = withContext(Dispatchers.IO) {
+        writes.withLock { writeSettings(change(readSettings())) }
+    }
+
+    private suspend fun writeSettings(settings: Settings) {
+        val encrypted = vault.seal(settings.json().toString(), CONFIG_HEADER)
+        context.settingsStore.edit { it[configKey] = Base64.encodeToString(encrypted, Base64.NO_WRAP) }
     }
 
     suspend fun save(vararg entries: Entry) = withContext(Dispatchers.IO) {
@@ -147,10 +157,27 @@ private fun Settings.json() = JSONObject().apply {
     put("water", water); put("steps", steps); put("startingWeight", startingWeight); put("goalWeight", goalWeight)
     put("challengeStart", challengeStart?.toString()); put("challengeTitle", challengeTitle)
     put("reminderHours", reminderHours); put("cycleEnabled", cycleEnabled); put("privateWidgets", privateWidgets)
+    put("dashboardOrder", JSONArray(dashboardOrder.map { it.name }))
+    put("hiddenDashboardCards", JSONArray(hiddenDashboardCards.map { it.name }))
+    put("widgetWaterMl", widgetWaterMl); put("sleepHours", sleepHours)
+    put("favoriteFoods", JSONArray(favoriteFoods.toList()))
     put("secureScreen", secureScreen); put("biometric", biometric); put("theme", theme); put("onboarded", onboarded)
 }
 
+private fun JSONObject.stringList(key: String): List<String> = optJSONArray(key)?.let { values ->
+    (0 until values.length()).mapNotNull { index -> values.optString(index).takeIf { it.isNotBlank() } }
+} ?: emptyList()
+
+private fun JSONObject.cardList(key: String) = stringList(key).mapNotNull { name ->
+    DashboardCard.entries.firstOrNull { it.name == name }
+}
+
 private fun settingsFromJson(json: JSONObject) = Settings(
+    dashboardOrder = (json.cardList("dashboardOrder") + DashboardCard.entries).distinct(),
+    hiddenDashboardCards = json.cardList("hiddenDashboardCards").toSet(),
+    widgetWaterMl = json.optInt("widgetWaterMl").takeIf { it in widgetWaterAmounts } ?: 250,
+    sleepHours = json.optDouble("sleepHours", 8.0).takeIf { it in 1.0..24.0 } ?: 8.0,
+    favoriteFoods = json.stringList("favoriteFoods").toSet(),
     name = json.optString("name"), kcal = json.optInt("kcal", 2000), protein = json.optInt("protein", 75),
     carbs = json.optInt("carbs", 250), fat = json.optInt("fat", 65), fibre = json.optInt("fibre", 28),
     water = json.optInt("water", 2000), steps = json.optInt("steps", 8000),
