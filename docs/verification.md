@@ -5,7 +5,7 @@
 `assembleDebug`, `assembleDebugAndroidTest` and `assembleRelease` passed on Windows with JDK 17, Gradle 8.13 and Android SDK 36. The debug APK is also available as `VitaSync-2.0-debug.apk` at the project root. Package `dev.vitasync` reports version 2.0, code 2, min SDK 26 and target SDK 36.
 
 - The debug signature, 16 KiB ZIP alignment and 16 KiB ELF LOAD alignment of all four packaged 64-bit native libraries passed.
-- Debug APK SHA-256 `0213cb70ab6611051a5dac7ca9494cd232c02c35c05be8c54669814144dcabf0`.
+- Debug APK SHA-256 `799c843a5c78d64a8598a68ef5def5686f6387aa9b0d7bb6d86e08849ef807a9`.
 - The packaged app has no Internet permission. The release APK is non-debuggable.
 - The local release APK is unsigned. See [release signing](upgrading-to-2.md#personal-release-signing).
 - The local SDK cache was populated from the normal public Maven repositories through a loopback download cache. The repository retains standard Gradle repository declarations.
@@ -16,7 +16,9 @@
 
 ## Android instrumentation
 
-`connectedDebugAndroidTest` passed all 6 tests on Android 16 API 36. The existing Compose choice, production startup, Keystore tamper rejection, Room upserts and 1→2 migration tests passed. The new backup test verified wrong-password rejection, preservation of a target weight entry, restoration of a missing water entry and idempotence on replay.
+`connectedDebugAndroidTest` passed all 8 tests on Android 16 API 36. The existing Compose choice, production startup, Keystore tamper rejection, Room upserts and 1→2 migration tests passed. The new backup test verified wrong-password rejection, preservation of a target weight entry, restoration of a missing water entry and idempotence on replay.
+
+The widget tests rendered all five registered picker previews and exercised hydration logging, duplicate habit completion and biometric gating through the repository used by widget callbacks. The device used synthetic data.
 
 ## Installed-app verification
 
@@ -30,7 +32,7 @@ The Android app rendered the actual Today, nutrition, hydration, progress and we
 
 ## Android lint
 
-`lintDebug` passed with 0 errors and 45 warnings. The warnings cover newer dependency versions, hardcoded labels, preview layout attributes and overdraw, and similar non-blocking checks. A combined first run exposed a lint crash while Kapt was refreshing a test source stub. The sequential compile-then-lint workflow passed without suppressing checks.
+`lintDebug` passed with 0 errors and 29 warnings. The warnings cover newer dependency versions, hardcoded labels, preview layout attributes and overdraw, and similar non-blocking checks. A combined first run exposed a lint crash while Kapt was refreshing a test source stub. The sequential compile-then-lint workflow passed without suppressing checks.
 
 ## Dependency advisory check
 

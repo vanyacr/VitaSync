@@ -1,5 +1,7 @@
 # VitaSync 2.0
 
+[![Android build on main](https://github.com/vanyacr/VitaSync/actions/workflows/android.yml/badge.svg?branch=main)](https://github.com/vanyacr/VitaSync/actions/workflows/android.yml)
+
 VitaSync is a privacy-first Android wellness journal. It brings nutrition, hydration, activity, weight and personal check-ins together without an account. The browser companion works independently and stores its own entries in the browser.
 
 ## Features
@@ -19,6 +21,12 @@ These screens were rendered from the Android app with synthetic data.
 | --- | --- | --- |
 | <img src="docs/screenshots/today.png" width="225" alt="Today dashboard with sample nutrition, water and movement"> | <img src="docs/screenshots/nutrition.png" width="225" alt="Nutrition totals and food library"> | <img src="docs/screenshots/progress.png" width="225" alt="Progress screen with a sample weight trend"> |
 
+Android widget picker previews captured from all five registered providers:
+
+| Overview | Hydration | Weight | Protein | Habits |
+|---|---|---|---|---|
+| ![Overview](docs/screenshots/widget-overview.png) | ![Hydration](docs/screenshots/widget-hydration.png) | ![Weight](docs/screenshots/widget-weight.png) | ![Protein](docs/screenshots/widget-protein.png) | ![Habits](docs/screenshots/widget-habits.png) |
+
 See [Hydration](docs/screenshots/hydration.png) and [Wellness](docs/screenshots/wellness.png) for more.
 
 ## Build and install
@@ -34,6 +42,8 @@ Use JDK 17, Android SDK 36 and Android Build Tools 35.0.0. The app supports Andr
 Use `./gradlew` on macOS or Linux. The debug APK is in `app/build/outputs/apk/debug/app-debug.apk`. With a phone authorized for USB debugging, run `adb install -r app/build/outputs/apk/debug/app-debug.apk`. You can also open the APK on the phone to install it.
 
 See [upgrade, release signing and physical-device checks](docs/upgrading-to-2.md) before changing signing certificates. See [verification results](docs/verification.md) for the build and tests run during this upgrade.
+
+The 2.0 verification suite includes 10 passing JVM tests and 8 passing device tests on Android 16. The device suite exercises startup, storage migration, tamper detection and encrypted restore.
 
 ## Add Android widgets
 
