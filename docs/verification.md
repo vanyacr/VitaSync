@@ -1,26 +1,37 @@
-# Verification
+# VitaSync 2.0 verification
 
-## Build
+## Android builds
 
-`assembleDebug` succeeded on Windows using JDK 17, Gradle 8.13, Android SDK 36, and Build Tools 35.0.0. The installable debug APK is `app/build/outputs/apk/debug/app-debug.apk`. It targets API 36 and supports API 26 or newer.
+`assembleDebug`, `assembleDebugAndroidTest` and `assembleRelease` passed on Windows with JDK 17, Gradle 8.13 and Android SDK 36. The debug APK is also available as `VitaSync-2.0-debug.apk` at the project root. Package `dev.vitasync` reports version 2.0, code 2, min SDK 26 and target SDK 36.
 
-- `apksigner verify` passed. The APK also passed the 16 KB ZIP alignment check.
-- SHA-256 `5babaf2b65727df0358ad3bf44a30ed4f4e550f5150861aed4378048293a60f1`.
-- The packaged app manifest has no Internet permission.
-- Direct Gradle dependency resolution failed in the local environment. The build used a loopback cache populated from the public repositories. The repository and CI retain the normal public Maven configuration.
+- The debug signature, 16 KiB ZIP alignment and 16 KiB ELF LOAD alignment of all four packaged 64-bit native libraries passed.
+- Debug APK SHA-256 `0213cb70ab6611051a5dac7ca9494cd232c02c35c05be8c54669814144dcabf0`.
+- The packaged app has no Internet permission. The release APK is non-debuggable.
+- The local release APK is unsigned. See [release signing](upgrading-to-2.md#personal-release-signing).
+- The local SDK cache was populated from the normal public Maven repositories through a loopback download cache. The repository retains standard Gradle repository declarations.
 
-## JVM unit tests
+## JVM tests
 
-`testDebugUnitTest` passed all 4 tests for nutrition and activity totals, the weight moving average, habit streaks, and challenge milestones.
+`testDebugUnitTest` passed 10 tests. Coverage includes nutrition and hydration totals, weight averages, streaks, challenge progress, portion conversions, recipe scaling, widget authorization, DST rollover, authenticated backup encryption, tampering and backup size limits.
+
+## Android instrumentation
+
+`connectedDebugAndroidTest` passed all 6 tests on Android 16 API 36. The existing Compose choice, production startup, Keystore tamper rejection, Room upserts and 1→2 migration tests passed. The new backup test verified wrong-password rejection, preservation of a target weight entry, restoration of a missing water entry and idempotence on replay.
+
+## Installed-app verification
+
+On the API 36 test emulator, version 1.0 saved a synthetic 250 ml hydration log. VitaSync 2.0 installed over it with the same signer, logged another 250 ml and relaunched with a 500 ml total. The dashboard customization dialog opened. The nutrition library found idli, opened portion entry and saved it.
+
+Android reported all five app widget providers registered in the emulator. The launcher on this test image cannot place them. Physical launcher interactions, natural midnight rollover, real Health Connect provider data, Android biometric enrollment and reminder scheduling still require a phone check. The [physical-device checklist](upgrading-to-2.md#physical-android-checklist) covers these.
+
+## Screenshots
+
+The Android app rendered the actual Today, nutrition, hydration, progress and wellness views using its built-in synthetic data. The rendered [screenshots](screenshots) are checked in. The test image disables hardware rendering, so the captures used Androidâ€™s software Canvas on the running app views.
 
 ## Android lint
 
-`lintDebug` completed with 0 errors and 36 warnings. Warnings include dependency update notices, widget XML strings and attributes, and preview layout overdraw. The local report is `app/build/reports/lint-results-debug.html`.
+`lintDebug` passed with 0 errors and 45 warnings. The warnings cover newer dependency versions, hardcoded labels, preview layout attributes and overdraw, and similar non-blocking checks. A combined first run exposed a lint crash while Kapt was refreshing a test source stub. The sequential compile-then-lint workflow passed without suppressing checks.
 
-## Device tests
+## Dependency advisory check
 
-`connectedDebugAndroidTest` passed all 5 tests on an Android 16 API 36 x86-64 emulator. The suite exercised a Compose selection, production repository startup, authenticated Keystore encryption, Room write behavior, and migration of a version 1 database.
-
-A separate install-and-launch check completed onboarding, opened Hydration, logged 250 ml, force-stopped the process, relaunched to Hydration, and confirmed the log remained.
-
-Android registered all three widget providers. The test image has an empty launcher, so physical launcher placement, resizing, and taps still need device verification. Physical biometric enrollment, reminder delivery, reboot persistence, and screenshot blocking were outside the checks run here. The README includes installation and widget test steps.
+The first resolved Maven graph included `com.google.guava:guava:31.1-android` from Health Connect. [OSV](https://google.github.io/osv.dev/post-v1-querybatch/) returned three advisories for that version. A Gradle constraint now resolves Guava to `33.7.2-android`. The repeat check returned no advisory matches across 153 resolved Android runtime coordinates. This is a point-in-time package advisory check.
