@@ -16,6 +16,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.vitasync.BackupDocument
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import dev.vitasync.WellnessViewModel
@@ -60,6 +63,13 @@ fun SettingsScreen(settings: Settings, empty: Boolean, model: WellnessViewModel,
     val context = LocalContext.current
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) model.export(uri)
+    }
+    val backupDocument by model.backupDocument.collectAsStateWithLifecycle()
+    val createBackup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) {
+        if (it != null) model.backupDocument.value = BackupDocument(it, restore = false)
+    }
+    val restoreBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
+        if (it != null) model.backupDocument.value = BackupDocument(it, restore = true)
     }
     var pendingReminder by rememberSaveable { mutableIntStateOf(0) }
     val reloadSettings by rememberUpdatedState(settings)
@@ -112,9 +122,18 @@ fun SettingsScreen(settings: Settings, empty: Boolean, model: WellnessViewModel,
     }
     Panel(Modifier.fillMaxWidth()) {
         Section("Data management")
+        TextButton(onClick = { createBackup.launch("VitaSync-" + LocalDate.now() + ".vitasync") }) {
+            Text("Create encrypted backup")
+        }
+        TextButton(onClick = { restoreBackup.launch(arrayOf("*/*")) }) { Text("Restore encrypted backup") }
+        Empty("Backups contain your wellness records. Restore adds missing records and keeps the settings on this device.")
         TextButton(onClick = { export = true }) { Text("Export wellness data") }
         if (empty) TextButton(onClick = { demo = true }) { Text("Load synthetic sample data") }
         TextButton(onClick = { wipe = true }) { Text("Delete all local wellness data", color = MaterialTheme.colorScheme.error) }
+    }
+    backupDocument?.let { document ->
+        BackupPasswordDialog(document.restore, dismiss = { model.backupDocument.value = null },
+            submit = { password -> model.processBackup(document, password) })
     }
     if (goals) GoalsDialog(settings, { goals = false }) { model.settings(it); goals = false }
     if (challenge) ChallengeDialog(settings, { challenge = false }) { model.settings(it); challenge = false }
@@ -129,6 +148,35 @@ fun SettingsScreen(settings: Settings, empty: Boolean, model: WellnessViewModel,
         export = false
         exportLauncher.launch("VitaSync-" + LocalDate.now() + ".json")
     }
+}
+
+@Composable
+private fun BackupPasswordDialog(restore: Boolean, dismiss: () -> Unit, submit: (CharArray) -> Unit) {
+    var password by remember { mutableStateOf("") }
+    var confirmation by remember { mutableStateOf("") }
+    val valid = password.length in 12..128 && (restore || password == confirmation)
+    AlertDialog(onDismissRequest = dismiss,
+        title = { Text(if (restore) "Restore encrypted backup" else "Protect your backup") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Empty(if (restore) "Enter the password used to create this backup."
+                    else "Use a unique passphrase of at least 12 characters. Youâ€™ll need it to restore.")
+                OutlinedTextField(password, { password = it.take(128) }, label = { Text("Backup passphrase") },
+                    singleLine = true, visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
+                if (!restore) OutlinedTextField(confirmation, { confirmation = it.take(128) },
+                    label = { Text("Confirm passphrase") }, singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
+            }
+        },
+        confirmButton = { TextButton(enabled = valid, onClick = {
+            val secret = password.toCharArray()
+            password = ""
+            confirmation = ""
+            submit(secret)
+        }) { Text(if (restore) "Restore records" else "Save backup") } },
+        dismissButton = { TextButton(onClick = dismiss) { Text("Cancel") } })
 }
 
 @Composable

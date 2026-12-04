@@ -17,6 +17,7 @@ import androidx.glance.GlanceModifier
 import androidx.glance.LocalSize
 import androidx.glance.action.Action
 import androidx.glance.action.ActionParameters
+import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
@@ -46,6 +47,7 @@ import dev.vitasync.domain.Entry
 import dev.vitasync.domain.Kind
 import dev.vitasync.domain.Settings
 import dev.vitasync.domain.weightTrend
+import dev.vitasync.domain.widgetWaterAllowed
 import dev.vitasync.repository
 import java.time.LocalDate
 import java.util.Locale
@@ -63,10 +65,15 @@ class OverviewReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidge
 class HydrationReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget = HydrationWidget() }
 class WeightReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget = WeightWidget() }
 
+class ProteinReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget = ProteinWidget() }
+class HabitsReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget = HabitsWidget() }
+
 suspend fun refreshWidgets(context: Context) {
     OverviewWidget().updateAll(context)
     HydrationWidget().updateAll(context)
     WeightWidget().updateAll(context)
+    ProteinWidget().updateAll(context)
+    HabitsWidget().updateAll(context)
 }
 
 private fun tap(context: Context, page: String): Action = actionStartActivity(
@@ -83,6 +90,16 @@ class AddWidgetWater : ActionCallback {
     }
 }
 
+private val habitKey = ActionParameters.Key<String>("habit-id")
+class CompleteWidgetHabit : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        parameters[habitKey]?.let { context.repository().completeWidgetHabit(it) }
+        refreshWidgets(context)
+    }
+}
+
+class ProteinWidget : VitaWidget("Nutrition")
+class HabitsWidget : VitaWidget("Wellness")
 class OverviewWidget : VitaWidget("Today")
 class HydrationWidget : VitaWidget("Hydration")
 class WeightWidget : VitaWidget("Progress")
@@ -112,7 +129,7 @@ abstract class VitaWidget(private val page: String) : GlanceAppWidget() {
             val palette = if (settings.theme == "Dark" || (settings.theme == "System" && systemDark)) darkPalette else lightPalette
             CompositionLocalProvider(WidgetColors provides palette) {
             Column(GlanceModifier.fillMaxSize().cornerRadius(20.dp).background(palette.background).padding(12.dp)) {
-                Label(when (page) { "Today" -> "VITASYNC TODAY"; "Hydration" -> "HYDRATION"; else -> "WEIGHT PROGRESS" }, 11, palette.highlight)
+                Label(when (page) { "Today" -> "VITASYNC TODAY"; "Hydration" -> "HYDRATION"; "Nutrition" -> "PROTEIN"; "Wellness" -> "HABITS"; else -> "WEIGHT PROGRESS" }, 11, palette.highlight)
                 Spacer(GlanceModifier.height(4.dp))
                 if (hidden) {
                     Text("Open VitaSync", GlanceModifier.clickable(tap(context, page)),
@@ -129,9 +146,28 @@ abstract class VitaWidget(private val page: String) : GlanceAppWidget() {
                         }
                     }
                     "Hydration" -> Metric("ml today", summary.water, settings.water, tap(context, page))
+                    "Nutrition" -> {
+                        val protein = summary.nutrient("protein").roundToInt()
+                        Metric("Protein Â· g", protein, settings.protein, tap(context, page))
+                        Label((settings.protein - protein).coerceAtLeast(0).toString() + " g remaining", 12)
+                        WidgetLink("Open food diary", tap(context, page))
+                    }
+                    "Wellness" -> {
+                        val habits = entries.filter { it.kind == Kind.HABIT && it.id in settings.widgetHabits && it.date <= today }
+                        val done = entries.filter { it.kind == Kind.DONE && it.date == today }.map { it.group }.toSet()
+                        if (habits.isEmpty()) WidgetLink("Choose habits in VitaSync", tap(context, page))
+                        else {
+                            Label(habits.count { it.id in done }.toString() + "/" + habits.size + " complete", 12)
+                            val visible = if (LocalSize.current.height >= 152.dp) 3 else 1
+                            habits.take(visible).forEach { habit ->
+                                if (habit.id in done) Label("âœ“ " + habit.name, 13)
+                                else WidgetLink(habit.name, actionRunCallback<CompleteWidgetHabit>(actionParametersOf(habitKey to habit.id)))
+                            }
+                        }
+                    }
                     else -> WeightContent(context, entries, settings, today)
                 }
-                if (page == "Hydration" && settings.onboarded && !settings.biometric) {
+                if (page == "Hydration" && settings.widgetWaterAllowed()) {
                     Text("+" + settings.widgetWaterMl + " ml", GlanceModifier.clickable(actionRunCallback<AddWidgetWater>()).padding(top = 6.dp),
                         style = TextStyle(color = ColorProvider(palette.highlight), fontSize = 15.sp, fontWeight = FontWeight.Bold))
                 }
@@ -139,6 +175,13 @@ abstract class VitaWidget(private val page: String) : GlanceAppWidget() {
             }
         }
     }
+}
+
+@Composable
+private fun WidgetLink(text: String, action: Action) {
+    Text(text, GlanceModifier.fillMaxWidth().clickable(action).padding(top = 4.dp),
+        style = TextStyle(color = ColorProvider(WidgetColors.current.highlight), fontSize = 13.sp,
+            fontWeight = FontWeight.Bold), maxLines = 1)
 }
 
 @Composable

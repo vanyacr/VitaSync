@@ -9,7 +9,7 @@ enum class Kind(val title: String) {
     FOOD("Meal entry"), WATER("Water"), STEPS("Steps"), EXERCISE("Activity"),
     WEIGHT("Weight"), MEASUREMENT("Measurement"), SLEEP("Sleep"), CHECK_IN("Check-in"),
     JOURNAL("Journal"), CYCLE("Cycle"), HABIT("Habit"), DONE("Habit completion"),
-    CUSTOM_FOOD("Custom food"), SAVED_MEAL("Saved meal")
+    CUSTOM_FOOD("Custom food"), SAVED_MEAL("Saved meal"), RECIPE("Recipe")
 }
 
 data class Entry(
@@ -30,6 +30,9 @@ enum class DashboardCard(val title: String) {
     MACROS("Nutrition"), MOVEMENT("Water and movement"), RECOVERY("Weight and sleep"),
     HABITS("Habits"), CHALLENGE("Challenge")
 }
+
+fun Settings.widgetWaterAllowed() = onboarded && !biometric
+fun Settings.widgetHabitAllowed(id: String) = widgetWaterAllowed() && !privateWidgets && id in widgetHabits
 
 val widgetWaterAmounts = listOf(150, 250, 350, 500, 750, 1000)
 
@@ -56,6 +59,7 @@ data class Settings(
     val dashboardOrder: List<DashboardCard> = DashboardCard.entries.toList(),
     val hiddenDashboardCards: Set<DashboardCard> = emptySet(),
     val widgetWaterMl: Int = 250,
+    val widgetHabits: Set<String> = emptySet(),
     val sleepHours: Double = 8.0,
     val favoriteFoods: Set<String> = emptySet(),
 )
@@ -63,8 +67,8 @@ data class Settings(
 val nutrients = linkedMapOf("kcal" to "Calories", "protein" to "Protein", "carbs" to "Carbs", "fat" to "Fat", "fibre" to "Fibre")
 val meals = listOf("Breakfast", "Lunch", "Dinner", "Snacks")
 
-data class Food(val name: String, val grams: Double, val nutrients: Map<String, Double>) {
-    val servingUnits: Map<String, Double> get() = when (name) {
+data class Food(val name: String, val grams: Double, val nutrients: Map<String, Double>, val recipePortion: Boolean = false) {
+    val servingUnits: Map<String, Double> get() = if (recipePortion) mapOf("g" to 1.0, "serving" to grams) else when (name) {
         "Roti" -> linkedMapOf("g" to 1.0, "roti (~35 g)" to 35.0)
         "Idli" -> linkedMapOf("g" to 1.0, "idli (~40 g)" to 40.0)
         "Plain dosa" -> linkedMapOf("g" to 1.0, "dosa (~70 g)" to 70.0)
@@ -108,6 +112,14 @@ val starterFoods = listOf(
     food("Raw almonds", 579, 21.2, 21.6, 49.9, 12.5),
     food("Apple", 52, 0.3, 13.8, 0.2, 2.4),
 )
+
+fun recipeFood(name: String, ingredients: List<Entry>, servings: Int): Food {
+    require(ingredients.isNotEmpty() && servings in 1..100)
+    require(ingredients.all { it.kind == Kind.FOOD && it.value("grams") in 0.1..5000.0 })
+    val grams = ingredients.sumOf { it.value("grams") } / servings
+    val values = nutrients.keys.associateWith { key -> ingredients.sumOf { it.value(key) } / servings }
+    return Food(name, grams, values, recipePortion = true)
+}
 
 class DaySummary(private val entries: List<Entry>) {
     fun nutrient(key: String) = entries.filter { it.kind == Kind.FOOD }.sumOf { it.value(key) }

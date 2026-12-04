@@ -1,0 +1,7 @@
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="120dp" android:minHeight="102dp"
+    android:minResizeWidth="120dp" android:minResizeHeight="102dp"
+    android:targetCellWidth="2" android:targetCellHeight="2" android:resizeMode="horizontal|vertical"
+    android:updatePeriodMillis="1800000" android:widgetCategory="home_screen"
+    android:initialLayout="@layout/widget_protein" android:previewLayout="@layout/widget_protein"
+    android:previewImage="@drawable/ic_vita" />

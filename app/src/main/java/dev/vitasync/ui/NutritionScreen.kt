@@ -31,6 +31,8 @@ fun NutritionScreen(settings: Settings, date: LocalDate, entries: List<Entry>, m
     var saveGroup by remember { mutableStateOf<String?>(null) }
     var selectedMeal by remember { mutableStateOf<Entry?>(null) }
     var deleteMeal by remember { mutableStateOf<Entry?>(null) }
+    var recipeEditor by remember { mutableStateOf(false) }
+    var recipeToEdit by remember { mutableStateOf<Entry?>(null) }
     val catalog = remember(entries) {
         starterFoods.map { LibraryFood("starter:" + it.name, it) } +
             entries.filter { it.kind == Kind.CUSTOM_FOOD && it.value("grams") > 0 }.map {
@@ -120,6 +122,21 @@ fun NutritionScreen(settings: Settings, date: LocalDate, entries: List<Entry>, m
             }
         }
     }
+    Panel(Modifier.fillMaxWidth()) {
+        Section("Recipes", "Create recipe") { recipeToEdit = null; recipeEditor = true }
+        val recipes = entries.filter { it.kind == Kind.RECIPE }
+        if (recipes.isEmpty()) Empty("Build a recipe from weighed ingredients and reuse it by serving.")
+        recipes.forEach { recipe ->
+            val serving = recipeFood(recipe.name, recipe.children, recipe.value("servings").toInt())
+            Row(Modifier.fillMaxWidth()) {
+                TextButton(onClick = { portion = serving }, modifier = Modifier.weight(1f)) { Text(recipe.name) }
+                TextButton(onClick = { recipeToEdit = recipe; recipeEditor = true }) { Text("Edit") }
+            }
+        }
+    }
+    if (recipeEditor) RecipeDialog(date, catalog.map { it.food }, recipeToEdit, dismiss = { recipeEditor = false },
+        save = { model.saveRecipe(it); recipeEditor = false },
+        delete = { model.delete(it); recipeEditor = false })
     PeriodChart("Weekly calories", entries, date, Kind.FOOD, "kcal", "kcal", selectableRange = false)
     portion?.let { food -> PortionDialog(food, destination, { portion = null }) { grams, meal ->
         model.save(Entry(Kind.FOOD, date, food.name, food.portion(grams), note = "Estimated values", group = meal))
@@ -167,9 +184,9 @@ private fun Entry.asFood() = Food(name, value("grams"), values.filterKeys { it i
 
 @Composable
 private fun PortionDialog(food: Food, initialMeal: String, dismiss: () -> Unit, save: (Double, String) -> Unit) {
-    var text by remember { mutableStateOf(food.grams.pretty()) }
+    var text by remember { mutableStateOf(if (food.recipePortion) "1" else food.grams.pretty()) }
     var meal by remember { mutableStateOf(initialMeal) }
-    var unit by remember { mutableStateOf("g") }
+    var unit by remember { mutableStateOf(if (food.recipePortion) "serving" else "g") }
     val portion = parseNumber(text)?.let { food.servingGrams(it, unit) }
     AlertDialog(onDismissRequest = dismiss, title = { Text(food.name) },
         text = {

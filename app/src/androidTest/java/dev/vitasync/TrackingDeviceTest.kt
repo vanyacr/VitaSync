@@ -81,6 +81,33 @@ class TrackingDeviceTest {
         }
     }
 
+    @Test fun encryptedBackupMergesRecordsAndRejectsWrongPassword() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val source = Room.inMemoryDatabaseBuilder(context, VitaDatabase::class.java).build()
+        val target = Room.inMemoryDatabaseBuilder(context, VitaDatabase::class.java).build()
+        val password = "emulator fixture password".toCharArray()
+        try {
+            val from = Repository(context, source, Vault())
+            val into = Repository(context, target, Vault())
+            val day = LocalDate.of(2026, 1, 1)
+            val weight = Entry(Kind.WEIGHT, day, "Weight", mapOf("kg" to 67.0))
+            val water = Entry(Kind.WATER, day, "Water", mapOf("ml" to 250.0))
+            from.save(weight, water)
+            into.save(weight.copy(values = mapOf("kg" to 68.0)))
+            val archive = from.backupRecords(password)
+            assertTrue(runCatching { into.restoreRecords(archive, "wrong fixture password".toCharArray()) }.isFailure)
+            assertEquals(1, into.snapshot().size)
+            assertEquals(1, into.restoreRecords(archive, password))
+            assertEquals(0, into.restoreRecords(archive, password))
+            assertEquals(68.0, into.snapshot().single { it.kind == Kind.WEIGHT }.value("kg"), .001)
+            assertEquals(250.0, into.snapshot().single { it.kind == Kind.WATER }.value("ml"), .001)
+        } finally {
+            password.fill(0.toChar())
+            source.close()
+            target.close()
+        }
+    }
+
     @Test fun roomMigratesExistingRowsAndCreatesIndex() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val filename = "migration-test-" + System.nanoTime() + ".db"

@@ -67,6 +67,7 @@ fun ActivityScreen(settings: Settings, date: LocalDate, entries: List<Entry>, ad
         Text(settings.steps.toString() + " step goal · " + daily.exerciseMinutes + " active min")
         Text("Past 7 days · " + weekly.steps + " steps · " + weekly.exerciseMinutes + " active min")
     }
+    HealthConnectCard(date)
     Panel(Modifier.fillMaxWidth()) {
         Section("Log movement")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -193,6 +194,17 @@ fun WellnessScreen(settings: Settings, date: LocalDate, entries: List<Entry>, mo
             val pastWeek = (0L..6L).map(date::minusDays).filter { it >= habit.date }
             val percent = (100f * pastWeek.count { it in completed } / pastWeek.size.coerceAtLeast(1)).roundToInt()
             EntryRow(habit, streak(completed, date).toString() + " day streak · " + percent + "% consistency this week") { edit(habit) }
+            val pinned = habit.id in settings.widgetHabits
+            TextButton(enabled = pinned || settings.widgetHabits.size < 3, onClick = {
+                model.updatePreferences { preferences ->
+                    val selected = preferences.widgetHabits
+                    preferences.copy(widgetHabits = when {
+                        habit.id in selected -> selected - habit.id
+                        selected.size < 3 -> selected + habit.id
+                        else -> selected
+                    })
+                }
+            }) { Text(if (pinned) "Remove from widget" else "Show on habit widget") }
             val calendarDays = (6L downTo 0L).map(date::minusDays)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 calendarDays.forEach { day ->
@@ -223,9 +235,9 @@ internal fun ChallengePanel(settings: Settings, date: LocalDate, entries: List<E
             Section(settings.challengeTitle, if (open == null) null else "Wellness", open ?: {})
             val day = challengeDay(start, date)
             val end = minOf(date, start.plusDays(89))
-            val tracked = entries.filter { it.date in start..end && it.kind !in setOf(Kind.CUSTOM_FOOD, Kind.SAVED_MEAL, Kind.HABIT) }
+            val tracked = entries.filter { it.date in start..end && it.kind !in setOf(Kind.CUSTOM_FOOD, Kind.SAVED_MEAL, Kind.RECIPE, Kind.HABIT) }
                 .map { it.date }.distinct().size
-            val logged = entries.any { it.date == date && it.kind !in setOf(Kind.CUSTOM_FOOD, Kind.SAVED_MEAL, Kind.HABIT) }
+            val logged = entries.any { it.date == date && it.kind !in setOf(Kind.CUSTOM_FOOD, Kind.SAVED_MEAL, Kind.RECIPE, Kind.HABIT) }
             Text(if (day == 0) "Starts " + start.displayDate() else "Day " + day + " of 90 · " + tracked + " days logged")
             SlimBar(tracked / 90f)
             Text(when {
